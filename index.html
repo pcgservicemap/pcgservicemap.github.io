@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore Paschall Construction Group’s service area by ZIP code or city.">
+  <title>PCG Service Map | Paschall Construction Group</title>
+  <style>
+    html, body { width: 100%; height: 100%; margin: 0; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <iframe id="map" title="PCG interactive service territory map" allowfullscreen></iframe>
+  <script>
+    const mapURL = new URL('https://dillonpaschall14.github.io/MAP-8-7/');
+    mapURL.search = window.location.search;
+    mapURL.hash = window.location.hash;
+    document.getElementById('map').src = mapURL.href;
+  </script>
+  <noscript>Turn on JavaScript to use the interactive PCG service map.</noscript>
+</body>
+</html>
