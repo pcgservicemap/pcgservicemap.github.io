@@ -16,7 +16,7 @@
   };
   const territories = {
     1: { name: 'Northwest', role: 'Project Manager', manager: 'Landry Paschall' },
-    2: { name: 'Southeast', role: 'Reconstruction Project Manager', manager: 'Michael Paschall' }
+    2: { name: 'Southeast', role: 'Project Manager', manager: 'Michael Paschall' }
   };
   const records = [];
   const byZip = new Map();
@@ -52,9 +52,9 @@
     return {
       ...palette[row.territory],
       color: active ? '#233446' : palette[row.territory].color,
-      weight: active ? 2.5 : (overview ? .65 : 1.1),
-      opacity: active ? 1 : (overview ? .46 : .72),
-      fillOpacity: active ? .40 : (selected.size ? .10 : .32)
+      weight: active ? 2.5 : (overview ? .55 : 1),
+      opacity: active ? 1 : (overview ? .37 : .65),
+      fillOpacity: active ? .42 : (selected.size ? .12 : .33)
     };
   }
 
@@ -65,6 +65,7 @@
       layer.setStyle(zipStyle(row));
       if (selected.has(row.zip)) layer.bringToFront();
     });
+    map.fire('coveragechange');
   }
 
   function fit(rows) {
@@ -144,29 +145,142 @@
     choices(found, found.length + ' mapped ZIP codes match “' + input.value.trim() + '”. Select a ZIP to see its territory.');
   }
 
+  // Even when a supplementary map file is unavailable, these city centers orient the overview.
+  const regionCenters = [
+    ['Dallas', 32.7767, -96.7970], ['Fort Worth', 32.7555, -97.3308],
+    ['Tyler', 32.3513, -95.3011], ['Denton', 33.2148, -97.1331],
+    ['Sherman', 33.6357, -96.6089], ['Corsicana', 32.0954, -96.4689],
+    ['Greenville', 33.1384, -96.1108], ['Waxahachie', 32.3865, -96.8483],
+    ['McKinney', 33.1972, -96.6398], ['Athens', 32.2049, -95.8555],
+    ['Canton', 32.5565, -95.8633], ['Rockwall', 32.9312, -96.4597]
+  ];
+  const regionOrder = new Map(regionCenters.map(([name], rank) => [name, rank]));
+  const censusSource = '<a href="https://www.census.gov/geographies.html" title="Geography from the U.S. Census Bureau" target="_blank" rel="noopener">U.S. Census Bureau</a>';
+
+  async function readMapData(file) {
+    const response = await fetch(file);
+    if (!response.ok) throw new Error('Map data unavailable');
+    return response.json();
+  }
+
+  function addCityNames() {
+    const pane = map.createPane('cityLabels');
+    pane.style.zIndex = '620';
+    pane.style.pointerEvents = 'none';
+    pane.setAttribute('aria-hidden', 'true');
+    const anchorCities = regionCenters.map(([name, lat, lon]) => ({ name, lat, lon, population: 0 }));
+    let cities = anchorCities;
+    const metrics = document.createElement('canvas').getContext('2d');
+
+    function paint() {
+      const mapBox = map.getContainer().getBoundingClientRect();
+      const size = map.getSize();
+      const zoom = map.getZoom();
+      const occupied = Array.from(map.getContainer().querySelectorAll('.leaflet-control'), (control) => {
+        const box = control.getBoundingClientRect();
+        return { left: box.left - mapBox.left, top: box.top - mapBox.top,
+          right: box.right - mapBox.left, bottom: box.bottom - mapBox.top };
+      });
+      const fragment = document.createDocumentFragment();
+      const chosen = new Set();
+      for (const zip of selected) {
+        const row = byZip.get(zip);
+        if (row) row.names.forEach((name) => chosen.add(name));
+      }
+      const ranked = [...cities].sort((a, b) =>
+        Number(chosen.has(normalize(b.name))) - Number(chosen.has(normalize(a.name))) ||
+        (regionOrder.get(a.name) ?? 100) - (regionOrder.get(b.name) ?? 100) ||
+        (b.population || 0) - (a.population || 0) || a.name.localeCompare(b.name));
+      const maxLabels = Math.max(8, Math.floor(size.x * size.y / (zoom < 9 ? 12500 : 6500)));
+      let count = 0;
+      for (const city of ranked) {
+        if (count >= maxLabels) break;
+        const point = map.latLngToContainerPoint([city.lat, city.lon]);
+        if (point.x < 0 || point.y < 0 || point.x > size.x || point.y > size.y) continue;
+        const prominent = chosen.has(normalize(city.name)) || regionOrder.has(city.name);
+        if (!prominent && zoom < 8 && city.population < 75000) continue;
+        if (!prominent && zoom < 9 && city.population < 12000) continue;
+        const major = city.name === 'Dallas' || city.name === 'Fort Worth';
+        metrics.font = major ? '700 17px Arial' : '700 14px Arial';
+        const width = Math.ceil(metrics.measureText(city.name).width) + 3;
+        const height = major ? 21 : 18;
+        const gap = zoom < 9 ? 8 : 5;
+        // Opposite sides of the city points keep both metropolitan names readable on phones.
+        const outside = height / 2 + 6;
+        const offsets = !major ? [0] : city.name === 'Dallas' ? [-outside, outside] : [outside, -outside];
+        for (const offset of offsets) {
+          const centerLeft = Math.round(point.x - width / 2);
+          const left = major ? Math.max(3, Math.min(centerLeft, size.x - width - 3)) : centerLeft;
+          const top = Math.round(point.y - height / 2 + offset);
+          const right = left + width, bottom = top + height;
+          if (left < 3 || top < 3 || right > size.x - 3 || bottom > size.y - 3) continue;
+          if (occupied.some(box => left < box.right + gap && right > box.left - gap &&
+              top < box.bottom + gap && bottom > box.top - gap)) continue;
+          const marker = document.createElement('div');
+          marker.className = 'leaflet-marker-icon pcg-city-label' + (major ? ' pcg-city-major' : '');
+          const name = document.createElement('span');
+          name.className = 'pcg-city-name';
+          name.textContent = city.name;
+          marker.append(name);
+          L.DomUtil.setPosition(marker, map.containerPointToLayerPoint([left, top]));
+          fragment.append(marker);
+          if (major) {
+            const dot = document.createElement('span');
+            dot.className = 'leaflet-marker-icon pcg-city-point';
+            L.DomUtil.setPosition(dot, map.containerPointToLayerPoint([point.x - 2, point.y - 2]));
+            fragment.append(dot);
+            occupied.push({ left: point.x - 2, right: point.x + 2, top: point.y - 2, bottom: point.y + 2 });
+          }
+          occupied.push({ left, top, right, bottom });
+          count++;
+          break;
+        }
+      }
+      pane.replaceChildren(fragment);
+      pane.style.visibility = '';
+    }
+
+    map.on('zoomstart', () => { pane.style.visibility = 'hidden'; });
+    map.on('moveend resize coveragechange', paint);
+    map.whenReady(paint);
+    readMapData('./cities.json').then((data) => {
+      if (!Array.isArray(data) || !data.length) return;
+      const places = data.filter(city => city.name && Number.isFinite(city.lat) && Number.isFinite(city.lon));
+      if (!places.length) return;
+      const byName = new Map(places.map(city => [city.name, city]));
+      // Keep the metropolitan labels at their downtowns, even for irregular city limits.
+      for (const city of anchorCities) {
+        if (city.name === 'Dallas' || city.name === 'Fort Worth' || !byName.has(city.name)) byName.set(city.name, city);
+      }
+      cities = [...byName.values()];
+      map.attributionControl.addAttribution(censusSource);
+      paint();
+    }).catch(() => { /* Regional anchors are already visible. */ });
+  }
+
+  function addRegionalBase() {
+    const base = map.createPane('regionalBase');
+    base.style.zIndex = '250';
+    base.style.pointerEvents = 'none';
+    const renderer = L.canvas({ pane: 'regionalBase' });
+    readMapData('./basemap.geojson').then((data) => {
+      L.geoJSON(data, {
+        pane: 'regionalBase', renderer, interactive: false,
+        style: feature => feature.properties.kind === 'water'
+          ? { color: '#99c5d3', weight: .6, fillColor: '#b9dbe4', fillOpacity: .9 }
+          : { color: '#baad97', weight: 1.25, opacity: .75, fill: false }
+      }).addTo(map);
+      map.attributionControl.addAttribution(censusSource);
+    }).catch(() => { /* Coverage, names and lookup do not depend on the background. */ });
+  }
+
   function addMap() {
     if (!window.L) {
       announceMap('The interactive map could not load. You can still check coverage using the ZIP or city search.');
       return;
     }
-    // Scale both the projection and the tiles so labels are larger without shifting the ZIPs.
-    const tileSize = 352;
-    const cityMapCRS = Object.assign(Object.create(L.CRS.EPSG3857), {
-      scale: (zoom) => tileSize * Math.pow(2, zoom),
-      zoom: (scale) => Math.log2(scale / tileSize)
-    });
-    map = L.map('map', { crs: cityMapCRS, zoomSnap: .125, scrollWheelZoom: false, preferCanvas: true, minZoom: 4, maxZoom: 18 });
-    map.getPane('overlayPane').style.mixBlendMode = 'multiply';
-    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      tileSize,
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-    }).addTo(map);
-    let loaded = false;
-    tiles.on('tileload', () => { loaded = true; announceMap(''); });
-    tiles.on('tileerror', () => {
-      if (!loaded) announceMap('Street tiles are unavailable. Shaded ZIP boundaries still show coverage.');
-    });
+    map = L.map('map', { zoomSnap: .125, scrollWheelZoom: false, preferCanvas: true, minZoom: 5, maxZoom: 16 });
+    addRegionalBase();
     outlines = L.geoJSON({ type: 'FeatureCollection', features: records.map((r) => r.feature) }, {
       style: (feature) => zipStyle(byZip.get(String(feature.properties.zip))),
       onEachFeature: (feature, layer) => {
@@ -180,8 +294,10 @@
         layer.on('click', () => choose(row));
       }
     }).addTo(map);
+    map.setMaxBounds(outlines.getBounds().pad(.7));
     map.on('zoomend', redraw);
     fit(records);
+    addCityNames();
   }
 
   async function init() {
