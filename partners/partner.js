@@ -168,7 +168,7 @@
     pane.style.zIndex = '620';
     pane.style.pointerEvents = 'none';
     pane.setAttribute('aria-hidden', 'true');
-    const anchorCities = regionCenters.map(([name, lat, lon]) => ({ name, lat, lon, population: 0 }));
+    const anchorCities = regionCenters.map(([name, lat, lon], rank) => ({ name, lat, lon, rank, population: 0 }));
     let cities = anchorCities;
     const metrics = document.createElement('canvas').getContext('2d');
 
@@ -189,7 +189,7 @@
       }
       const ranked = [...cities].sort((a, b) =>
         Number(chosen.has(normalize(b.name))) - Number(chosen.has(normalize(a.name))) ||
-        (regionOrder.get(a.name) ?? 100) - (regionOrder.get(b.name) ?? 100) ||
+        (a.rank ?? 100) - (b.rank ?? 100) ||
         (b.population || 0) - (a.population || 0) || a.name.localeCompare(b.name));
       const maxLabels = Math.max(8, Math.floor(size.x * size.y / (zoom < 9 ? 12500 : 6500)));
       let count = 0;
@@ -197,10 +197,10 @@
         if (count >= maxLabels) break;
         const point = map.latLngToContainerPoint([city.lat, city.lon]);
         if (point.x < 0 || point.y < 0 || point.x > size.x || point.y > size.y) continue;
-        const prominent = chosen.has(normalize(city.name)) || regionOrder.has(city.name);
+        const prominent = chosen.has(normalize(city.name)) || city.rank !== undefined;
         if (!prominent && zoom < 8 && city.population < 75000) continue;
         if (!prominent && zoom < 9 && city.population < 12000) continue;
-        const major = city.name === 'Dallas' || city.name === 'Fort Worth';
+        const major = city.rank === 0 || city.rank === 1;
         metrics.font = major ? '700 17px Arial' : '700 14px Arial';
         const width = Math.ceil(metrics.measureText(city.name).width) + 3;
         const height = major ? 21 : 18;
@@ -247,12 +247,19 @@
       if (!Array.isArray(data) || !data.length) return;
       const places = data.filter(city => city.name && Number.isFinite(city.lat) && Number.isFinite(city.lon));
       if (!places.length) return;
-      const byName = new Map(places.map(city => [city.name, city]));
-      // Keep the metropolitan labels at their downtowns, even for irregular city limits.
-      for (const city of anchorCities) {
-        if (city.name === 'Dallas' || city.name === 'Fort Worth' || !byName.has(city.name)) byName.set(city.name, city);
+      const anchors = [...anchorCities], otherPlaces = [];
+      for (const city of places) {
+        const rank = regionOrder.get(city.name);
+        const anchor = anchorCities[rank];
+        // Same-named towns exist across the state line. Match an anchor by name and proximity.
+        if (!anchor || Math.abs(city.lat - anchor.lat) > .2 || Math.abs(city.lon - anchor.lon) > .2) {
+          otherPlaces.push(city);
+        } else if (rank > 1) {
+          // Dallas and Fort Worth retain their downtown coordinates.
+          anchors[rank] = { ...city, rank };
+        }
       }
-      cities = [...byName.values()];
+      cities = anchors.concat(otherPlaces);
       map.attributionControl.addAttribution(censusSource);
       paint();
     }).catch(() => { /* Regional anchors are already visible. */ });
