@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#182f43">
+  <meta name="description" content="Check PCG restoration service coverage by ZIP code or city and refer a North Texas water, fire or contents loss.">
+  <title>Partner Service Map | Paschall Construction Group</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="./partner.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
+  <script defer src="./partner.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to service map</a>
+  <header class="mast">
+    <div class="mast-inner">
+      <a class="brand" href="https://www.paschallrestoration.com/" aria-label="Paschall Construction Group website">
+        <strong aria-hidden="true">PCG</strong><span>Paschall<br>Construction Group</span>
+      </a>
+      <a class="dispatch" href="tel:+18663364070"><span>24/7 emergency service</span><strong>(866) 336-4070</strong></a>
+    </div>
+  </header>
+  <main id="main" class="shell">
+    <div class="intro">
+      <h1>Partner service map</h1>
+      <p>Check coverage for a North Texas property and connect your client with PCG.</p>
+    </div>
+    <div class="panel-layout">
+      <section class="map-panel" aria-label="Service territory lookup">
+        <div class="search-area">
+          <form id="search-form" role="search">
+            <label for="query">Search by ZIP code or city</label>
+            <div class="search-row">
+              <input type="search" id="query" name="location" placeholder="e.g. 75088 or Rowlett" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" disabled>
+              <button class="search-action" id="find" type="submit" disabled>Find coverage</button>
+            </div>
+          </form>
+          <p id="status" class="status" role="status" aria-live="polite">Loading ZIP coverage…</p>
+          <div id="matches" class="matches" hidden></div>
+        </div>
+        <div class="atlas">
+          <div id="map" aria-label="Interactive ZIP code service territory map"></div>
+          <div id="map-message" class="map-message" hidden></div>
+        </div>
+        <div class="map-bar">
+          <div class="legend" aria-label="Map legend">
+            <span><i class="swatch one"></i>Territory 1</span>
+            <span><i class="swatch two"></i>Territory 2</span>
+          </div>
+          <button type="button" id="reset" class="text-action" disabled>Show whole area</button>
+        </div>
+        <p class="boundary">Near a boundary or outside a listed ZIP? Call dispatch with the street address to confirm coverage.</p>
+      </section>
+      <aside class="side" aria-label="Referral information">
+        <section class="services">
+          <h2>Services in both territories</h2>
+          <ul class="service-list">
+            <li><strong>Emergency water mitigation</strong><span>Water extraction, structural drying and moisture monitoring.</span></li>
+            <li><strong>Emergency fire &amp; smoke mitigation</strong><span>Board-up, soot removal and smoke odor cleanup.</span></li>
+            <li><strong>Emergency fire contents restoration</strong><span>Full pack-outs, contents cleaning, storage and pack-back.</span></li>
+            <li><strong>Mold remediation</strong><span>Remediation of affected building materials.</span></li>
+            <li><strong>Reconstruction</strong><span>Repairs and rebuilding after mitigation.</span></li>
+            <li><strong>Building consulting</strong><span>Repair scopes and cost estimates for adjusters.</span></li>
+          </ul>
+        </section>
+        <section class="referral">
+          <h2>When you refer a loss</h2>
+          <p>Have the property address, client’s name and callback number ready. Tell us what happened and what help is needed now.</p>
+          <a href="tel:+18663364070">Call dispatch <span>(866) 336-4070</span></a>
+        </section>
+      </aside>
+    </div>
+    <noscript><p>Turn on JavaScript to search the interactive map. Call (866) 336-4070 to confirm coverage.</p></noscript>
+  </main>
+  <footer><span>Paschall Construction Group</span><a href="https://www.paschallrestoration.com/">Company website <span aria-hidden="true">↗</span></a></footer>
+</body>
+</html>
