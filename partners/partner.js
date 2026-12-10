@@ -10,9 +10,13 @@
   const matches = byId('matches');
   const message = byId('map-message');
   const palette = {
-    1: { color: '#207b73', fillColor: '#59ae9d' },
-    2: { color: '#3d64a5', fillColor: '#879fd3' },
+    1: { color: '#368252', fillColor: '#79bd89' },
+    2: { color: '#3d67a9', fillColor: '#91afdb' },
     0: { color: '#607281', fillColor: '#acb6bc' }
+  };
+  const territories = {
+    1: { name: 'Northwest', role: 'Project Manager', manager: 'Landry Paschall' },
+    2: { name: 'Southeast', role: 'Reconstruction Project Manager', manager: 'Michael Paschall' }
   };
   const records = [];
   const byZip = new Map();
@@ -36,18 +40,21 @@
     return 0;
   }
 
-  function territoryName(row) {
-    return row.territory ? 'Territory ' + row.territory : 'PCG service area';
+  function territoryDetails(row) {
+    const territory = territories[row.territory];
+    if (!territory) return 'PCG service area';
+    return territory.name + ' · ' + territory.role + ': ' + territory.manager;
   }
 
   function zipStyle(row) {
     const active = selected.has(row.zip);
+    const overview = map && map.getZoom() < 9;
     return {
       ...palette[row.territory],
       color: active ? '#233446' : palette[row.territory].color,
-      weight: active ? 3 : 1.1,
-      opacity: active ? 1 : .82,
-      fillOpacity: active ? .62 : (selected.size ? .12 : .34)
+      weight: active ? 2.5 : (overview ? .65 : 1.1),
+      opacity: active ? 1 : (overview ? .46 : .72),
+      fillOpacity: active ? .40 : (selected.size ? .10 : .32)
     };
   }
 
@@ -76,7 +83,7 @@
     selected = new Set([row.zip]);
     clearChoices();
     if (updateInput) input.value = row.zip;
-    status.textContent = row.city + ' · ZIP ' + row.zip + ' is in ' + territoryName(row) + '.';
+    status.textContent = row.city + ' · ZIP ' + row.zip + ' · ' + territoryDetails(row);
     redraw();
     fit([row]);
   }
@@ -88,7 +95,8 @@
     rows.forEach((row) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = row.city + ' · ' + row.zip;
+      const territory = territories[row.territory];
+      btn.textContent = row.city + ' · ' + row.zip + (territory ? ' · ' + territory.name : '');
       btn.addEventListener('click', () => { choose(row); input.focus({ preventScroll: true }); });
       matches.append(btn);
     });
@@ -141,8 +149,16 @@
       announceMap('The interactive map could not load. You can still check coverage using the ZIP or city search.');
       return;
     }
-    map = L.map('map', { scrollWheelZoom: false, preferCanvas: true, minZoom: 4, maxZoom: 18 });
+    // Scale both the projection and the tiles so labels are larger without shifting the ZIPs.
+    const tileSize = 352;
+    const cityMapCRS = Object.assign(Object.create(L.CRS.EPSG3857), {
+      scale: (zoom) => tileSize * Math.pow(2, zoom),
+      zoom: (scale) => Math.log2(scale / tileSize)
+    });
+    map = L.map('map', { crs: cityMapCRS, zoomSnap: .125, scrollWheelZoom: false, preferCanvas: true, minZoom: 4, maxZoom: 18 });
+    map.getPane('overlayPane').style.mixBlendMode = 'multiply';
     const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      tileSize,
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
@@ -157,11 +173,14 @@
         const row = byZip.get(String(feature.properties.zip));
         row.layer = layer;
         const label = document.createElement('span');
-        label.textContent = row.city + ' · ' + row.zip + ' · ' + territoryName(row);
-        layer.bindTooltip(label, { sticky: true });
+        const title = document.createElement('strong');
+        title.textContent = row.city + ' · ZIP ' + row.zip;
+        label.append(title, document.createElement('br'), territoryDetails(row));
+        layer.bindTooltip(label, { sticky: true, className: 'partner-zip-tooltip' });
         layer.on('click', () => choose(row));
       }
     }).addTo(map);
+    map.on('zoomend', redraw);
     fit(records);
   }
 
