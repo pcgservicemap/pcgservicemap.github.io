@@ -29,8 +29,62 @@
 
   function normalize(text) {
     return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase().replace(/[.,]/g, ' ').replace(/\s+(tx|texas)$/, '')
-      .replace(/\s+/g, ' ').trim();
+      .toLowerCase().replace(/[.,-]/g, ' ').trim().replace(/\s+(tx|texas)$/, '')
+      .replace(/^ft\s+/, 'fort ').replace(/\s+/g, ' ').trim();
+  }
+
+  function setupSharing() {
+    const share = byId('share');
+    const panel = byId('share-panel');
+    const url = document.querySelector('link[rel="canonical"]').href;
+    const link = byId('share-url');
+    const message = byId('share-message');
+    link.value = url;
+    share.hidden = false;
+    byId('dismiss').addEventListener('click', () => {
+      panel.hidden = true;
+      share.focus();
+    });
+    share.addEventListener('click', async () => {
+      panel.hidden = true;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: document.title, url });
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        link.hidden = true;
+        message.textContent = 'Map link copied. Paste it into a text or email.';
+        panel.hidden = false;
+      } catch {
+        panel.hidden = false;
+        link.hidden = false;
+        message.textContent = 'Copy this link to share the map.';
+        link.focus();
+        link.select();
+      }
+    });
+  }
+
+  const aliases = new Map();
+  let chosenPlace = '';
+
+  // Additional communities from Census place/ZCTA intersections and 2025 place boundaries.
+  // ZIP assignments always come from the company's service polygons.
+  async function loadAliases() {
+    try {
+      const data = await readMapData('./aliases.json');
+      for (const [name, zips] of Object.entries(data)) {
+        const rows = zips.map(zip => byZip.get(zip)).filter(Boolean);
+        if (rows.length) aliases.set(normalize(name), { name, rows });
+      }
+    } catch {
+      // Direct ZIP and postal-city searches remain available.
+    }
   }
 
   function territoryNumber(value) {
@@ -80,25 +134,34 @@
     matches.hidden = true;
   }
 
-  function choose(row, updateInput = true) {
+  function choose(row, place = '') {
     selected = new Set([row.zip]);
+    chosenPlace = normalize(place);
     clearChoices();
-    if (updateInput) input.value = row.zip;
-    status.textContent = row.city + ' · ZIP ' + row.zip + ' · ' + territoryDetails(row);
+    input.value = row.zip;
+    const location = place && !row.names.includes(chosenPlace) ? place : row.city;
+    status.dataset.result = 'found';
+    status.textContent = location + ' · ZIP ' + row.zip + ' is in our service area. ' + territoryDetails(row);
     redraw();
     fit([row]);
   }
 
-  function choices(rows, text) {
-    selected = new Set(rows.map((row) => row.zip));
+  function choices(rows, query, place = '') {
+    selected = new Set(rows.map(row => row.zip));
+    chosenPlace = normalize(place);
     clearChoices();
-    status.textContent = text;
-    rows.forEach((row) => {
+    status.dataset.result = '';
+    status.textContent = rows.length + ' service ZIPs match “' + query + '”. Choose your property’s ZIP to see the project manager.';
+    rows.forEach(row => {
       const btn = document.createElement('button');
       btn.type = 'button';
       const territory = territories[row.territory];
-      btn.textContent = row.city + ' · ' + row.zip + (territory ? ' · ' + territory.name : '');
-      btn.addEventListener('click', () => { choose(row); input.focus({ preventScroll: true }); });
+      btn.textContent = (place || row.city) + ' · ' + row.zip + (territory ? ' · ' + territory.name : '');
+      btn.addEventListener('click', () => {
+        choose(row, place);
+        status.tabIndex = -1;
+        status.focus({ preventScroll: true });
+      });
       matches.append(btn);
     });
     matches.hidden = false;
@@ -107,42 +170,62 @@
   }
 
   function resetMap() {
-    selected = new Set();
+    selected.clear();
+    chosenPlace = '';
     clearChoices();
     input.value = '';
+    status.dataset.result = '';
     status.textContent = records.length + ' ZIP codes in the mapped service area.';
     redraw();
     fit(records);
   }
 
   function unlisted() {
-    selected = new Set();
-    clearChoices();
-    redraw();
-    fit(records);
-    status.textContent = 'No match in the mapped ZIP list. Call (866) 336-4070 with the street address to confirm coverage.';
+    const query = input.value;
+    resetMap();
+    input.value = query;
+    status.dataset.result = 'confirm';
+    const call = document.createElement('a');
+    call.href = 'tel:+18663364070';
+    call.textContent = 'call (866) 336-4070';
+    status.replaceChildren('No match. Try the property’s ZIP code or ', call, ' to confirm the address.');
   }
 
   function search(event) {
     event.preventDefault();
-    const query = normalize(input.value);
+    const value = input.value.trim();
+    const query = normalize(value);
     if (!query) { resetMap(); return; }
-    if (/^\d{5}(-\d{4})?$/.test(query)) {
+    input.blur();
+    if (/^\d{5}([ -]\d{4})?$/.test(query)) {
       const row = byZip.get(query.slice(0, 5));
       if (row) choose(row);
       else unlisted();
       return;
     }
+
     let found;
+    let place = '';
     if (/^\d{1,4}$/.test(query)) {
-      found = records.filter((row) => row.zip.startsWith(query));
+      found = records.filter(row => row.zip.startsWith(query));
     } else {
-      found = records.filter((row) => row.names.includes(query));
-      if (!found.length) found = records.filter((row) => row.names.some((name) => name.startsWith(query)));
+      const exact = aliases.get(query);
+      found = records.filter(row => row.names.includes(query));
+      if (exact) {
+        place = exact.name;
+        found = [...new Set([...found, ...exact.rows])];
+      }
+      if (!found.length) {
+        const postal = records.filter(row => row.names.some(name => name.startsWith(query)));
+        const communities = [...aliases].filter(([name]) => name.startsWith(query)).map(([, entry]) => entry);
+        if (!postal.length && communities.length === 1) place = communities[0].name;
+        found = [...new Set([...postal, ...communities.flatMap(entry => entry.rows)])];
+      }
     }
     if (!found.length) { unlisted(); return; }
-    if (found.length === 1) { choose(found[0]); return; }
-    choices(found, found.length + ' mapped ZIP codes match “' + input.value.trim() + '”. Select a ZIP to see its territory.');
+    if (found.length === 1) { choose(found[0], place); return; }
+    found.sort((a,b) => a.zip.localeCompare(b.zip));
+    choices(found, value, place);
   }
 
   // Even when a supplementary map file is unavailable, these city centers orient the overview.
@@ -183,9 +266,13 @@
       });
       const fragment = document.createDocumentFragment();
       const chosen = new Set();
-      for (const zip of selected) {
-        const row = byZip.get(zip);
-        if (row) row.names.forEach((name) => chosen.add(name));
+      if (chosenPlace) {
+        chosen.add(chosenPlace);
+      } else {
+        for (const zip of selected) {
+          const row = byZip.get(zip);
+          if (row) row.names.forEach(name => chosen.add(name));
+        }
       }
       const ranked = [...cities].sort((a, b) =>
         Number(chosen.has(normalize(b.name))) - Number(chosen.has(normalize(a.name))) ||
@@ -206,7 +293,7 @@
         const height = major ? 21 : 18;
         const gap = zoom < 9 ? 8 : 5;
         // Opposite sides of the city points keep both metropolitan names readable on phones.
-        const outside = height / 2 + 6;
+        const outside = height / 2 + (size.x < 335 ? 12 : 6);
         const offsets = !major ? [0] : city.name === 'Dallas' ? [-outside, outside] : [outside, -outside];
         for (const offset of offsets) {
           const centerLeft = Math.round(point.x - width / 2);
@@ -309,9 +396,7 @@
 
   async function init() {
     try {
-      const response = await fetch('./coverage.geojson');
-      if (!response.ok) throw new Error('Coverage unavailable');
-      const data = await response.json();
+      const data = await readMapData('./coverage.geojson');
       if (data.type !== 'FeatureCollection' || !Array.isArray(data.features)) throw new Error('Invalid coverage');
       data.features.forEach((feature) => {
         const props = feature.properties || {};
@@ -330,9 +415,12 @@
       return;
     }
     records.sort((a, b) => a.city.localeCompare(b.city) || a.zip.localeCompare(b.zip));
+    await loadAliases();
     form.addEventListener('submit', search);
     reset.addEventListener('click', resetMap);
-    input.addEventListener('input', () => { if (!input.value && (selected.size || !matches.hidden)) resetMap(); });
+    input.addEventListener('input', () => {
+      if (!input.value) resetMap();
+    });
     input.disabled = find.disabled = reset.disabled = false;
     try {
       addMap();
@@ -343,5 +431,12 @@
     }
     resetMap();
   }
+  setupSharing();
+  byId('check-area').addEventListener('click', event => {
+    if (input.disabled) return;
+    event.preventDefault();
+    input.focus({ preventScroll: true });
+    byId('coverage').scrollIntoView({ block: 'start' });
+  });
   init();
 })();

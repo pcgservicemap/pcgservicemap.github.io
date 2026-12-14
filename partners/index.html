@@ -4,39 +4,72 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#c81720">
-  <meta name="description" content="Check PCG restoration service coverage by ZIP code or city and refer a North Texas water, fire or contents loss.">
-  <title>Partner Service Map | Paschall Construction Group</title>
+  <title>Paschall Restoration | Services &amp; Coverage Area</title>
+  <meta name="description" content="Find restoration and reconstruction services for North Texas homes and businesses. Search by ZIP code or city, or call Paschall Restoration 24/7 at (866) 336-4070.">
+  <meta property="og:title" content="Paschall Restoration | Services &amp; Coverage Area">
+  <meta property="og:description" content="Check your North Texas ZIP code and find water, fire, storm, contents, mold and reconstruction services. Call (866) 336-4070 for 24/7 help.">
+  <link rel="canonical" href="https://pcgservicemap.github.io/partners/">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous">
-  <link rel="stylesheet" href="./partner.css?v=pcg3">
+  <link rel="stylesheet" href="./partner.css?v=pcg4">
   <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
-  <script defer src="./partner.js?v=pcg3b"></script>
+  <script defer src="./partner.js?v=pcg4"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to service map</a>
+  <a class="skip" href="#coverage">Skip to service map</a>
   <header class="mast">
     <div class="mast-inner">
       <a class="brand" href="https://www.paschallrestoration.com/" aria-label="Paschall Restoration website">
         <span class="logo-window"><img src="./paschall-restoration.webp" width="1536" height="988" alt="Paschall Restoration"></span>
       </a>
-      <a class="dispatch" href="tel:+18663364070"><span>24/7 emergency service</span><strong>(866) 336-4070</strong></a>
+      <nav aria-label="Quick links">
+        <a href="#coverage" id="check-area">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
+          Check My Service Area
+        </a>
+        <a href="#services">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M2 5l1.5 1.5L6 3.5M2 12l1.5 1.5L6 10.5M2 19l1.5 1.5L6 17.5"/></svg>
+          View Our Services
+        </a>
+      </nav>
+      <a class="dispatch" href="tel:+18663364070">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3H4a2 2 0 0 0-2 2c.4 9 8 16.6 17 17a2 2 0 0 0 2-2v-3l-5-2-2 2a19 19 0 0 1-7-7l2-2-2-5Z"/></svg>
+        <span>Call 24/7 Emergency Services</span><strong>(866) 336-4070</strong>
+      </a>
     </div>
   </header>
-  <main id="main" class="shell">
+  <main class="shell">
     <div class="intro">
-      <h1>Partner service map</h1>
-      <p>Check coverage for a North Texas property and connect your client with PCG.</p>
+      <div>
+        <h1><span>Paschall Restoration</span> <b aria-hidden="true">|</b> Services &amp; Coverage Area</h1>
+        <p>Family-owned and operated for over 20 years. We restore and rebuild homes and businesses across North Texas.</p>
+      </div>
+      <div class="tools">
+        <button id="share" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 10.5 7-4m-7 7 7 4"/></svg>
+          Share This Map
+        </button>
+        <a href="./Paschall-Restoration.vcf" download="Paschall-Restoration.vcf" id="save">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2m3-13v6m-3-3h6"/></svg>
+          Save Emergency Contact
+        </a>
+      </div>
+    </div>
+    <div id="share-panel" hidden>
+      <p id="share-message" aria-live="polite"></p>
+      <input id="share-url" type="text" readonly aria-label="Map link" hidden>
+      <button class="text-action" id="dismiss">Close</button>
     </div>
     <div class="panel-layout">
-      <section class="map-panel" aria-label="Service territory lookup">
+      <section class="map-panel" id="coverage" aria-label="Service territory lookup" tabindex="-1">
         <div class="search-area">
           <form id="search-form" role="search">
             <label for="query">Search by ZIP code or city</label>
             <div class="search-row">
-              <input type="search" id="query" name="location" placeholder="e.g. 75088 or Rowlett" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" disabled>
+              <input type="search" id="query" name="location" placeholder="75088 or Rowlett" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" disabled>
               <button class="search-action" id="find" type="submit" disabled>Find coverage</button>
             </div>
           </form>
-          <p id="status" class="status" role="status" aria-live="polite">Loading ZIP coverage…</p>
+          <p id="status" class="status" role="status" aria-live="polite">Loading service area…</p>
           <div id="matches" class="matches" hidden></div>
         </div>
         <div class="atlas">
@@ -56,28 +89,53 @@
           </ul>
           <button type="button" id="reset" class="text-action" disabled>Show whole area</button>
         </div>
-        <p class="boundary">Near a boundary or outside a listed ZIP? Call dispatch with the street address to confirm coverage.</p>
+        <p class="boundary">Near a boundary or missing your ZIP? <a href="tel:+18663364070">Call (866) 336-4070</a> to confirm your address.</p>
       </section>
-      <aside class="side" aria-label="Referral information">
-        <section class="services">
+      <aside class="side" aria-label="Restoration and reconstruction">
+        <section class="services" id="services" tabindex="-1">
           <h2>Services in both territories</h2>
           <ul class="service-list">
-            <li><strong>Emergency water mitigation</strong><span>Water extraction, structural drying and moisture monitoring.</span></li>
-            <li><strong>Emergency fire &amp; smoke mitigation</strong><span>Board-up, soot removal and smoke odor cleanup.</span></li>
-            <li><strong>Emergency fire contents restoration</strong><span>Full pack-outs, contents cleaning, storage and pack-back.</span></li>
-            <li><strong>Mold remediation</strong><span>Remediation of affected building materials.</span></li>
-            <li><strong>Reconstruction</strong><span>Repairs and rebuilding after mitigation.</span></li>
+            <li>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2C10 6 5 10 5 15a7 7 0 1 0 14 0c0-5-5-9-7-13ZM9 15q0 3 3 3"/></svg>
+              <div><strong>Water Damage Restoration</strong><span>Emergency water extraction, structural drying and moisture monitoring.</span></div>
+            </li>
+            <li>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 2c5 3 6 6 5 10 2-1 3-3 3-4 6 8 0 14-6 14-5 0-9-4-8-9 1-3 3-4 3-6l2 4c2-3 2-6 1-9Z"/><path d="M12 14c-1 2-3 3-3 5a3 3 0 1 0 6 0c0-1-1-3-3-5Z"/></svg>
+              <div><strong>Fire &amp; Smoke Restoration</strong><span>Fire damage cleanup, soot removal and smoke odor elimination.</span></div>
+            </li>
+            <li>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16a5 5 0 1 1 1-10 6 6 0 0 1 11 2 4 4 0 1 1 0 8h-1M13 10l-5 7h5l-2 5 6-8h-5Z"/></svg>
+              <div><strong>Emergency Board-Up &amp; Storm Damage</strong><span>We board up openings and make temporary repairs to protect your property.</span></div>
+            </li>
+            <li>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5m-9 5v10M7.5 4.5l9 5V13"/></svg>
+              <div><strong>Contents Restoration</strong><span>Full pack-outs, inventory, cleaning, secure storage and return of your belongings.</span></div>
+            </li>
+            <li>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg>
+              <div><strong>Mold Remediation</strong><span>We clean mold from affected surfaces and remove damaged materials as needed.</span></div>
+            </li>
+            <li>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 11 12 2l10 9M5 9v12h14V9M10 21v-8h4v8"/></svg>
+              <div><strong>Full-Service Reconstruction</strong><span>We repair and rebuild your home or business from demolition through the final walkthrough.</span></div>
+            </li>
           </ul>
         </section>
         <section class="referral">
-          <h2>When you refer a loss</h2>
-          <p>Have the property address, client’s name and callback number ready. Tell us what happened and what help is needed now.</p>
-          <a href="tel:+18663364070">Call dispatch <span>(866) 336-4070</span></a>
+          <h2>When you call</h2>
+          <p>Have the property address, a contact name and a callback number ready. Tell us what happened and what needs attention first.</p>
+          <a href="tel:+18663364070">Call 24/7 &nbsp; (866) 336-4070</a>
         </section>
       </aside>
     </div>
-    <noscript><p>Turn on JavaScript to search the interactive map. Call (866) 336-4070 to confirm coverage.</p></noscript>
+    <section class="why">
+      <h2>Why Paschall?</h2>
+      <div><h3>Family-owned, available 24/7</h3><p>After hours, your emergency call goes directly to a member of the Paschall family.</p></div>
+      <div><h3>White-glove service</h3><p>A dedicated project manager and in-office coordinator keep you updated and answer your questions.</p></div>
+      <div><h3>One team through reconstruction</h3><p>We handle everything from emergency cleanup to final repairs. You can reach our leadership directly if a concern comes up.</p></div>
+    </section>
+    <noscript><p>Call (866) 336-4070 to confirm your address or enable JavaScript to search the map.</p></noscript>
   </main>
-  <footer><span>Paschall Construction Group</span><a href="https://www.paschallrestoration.com/">Company website <span aria-hidden="true">↗</span></a></footer>
+  <footer><span>Paschall Construction Group</span><a href="https://www.paschallrestoration.com/">Company website</a></footer>
 </body>
 </html>
