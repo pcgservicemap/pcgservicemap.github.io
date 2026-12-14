@@ -373,7 +373,7 @@
       announceMap('The interactive map could not load. You can still check coverage using the ZIP or city search.');
       return;
     }
-    map = L.map('map', { zoomSnap: .125, scrollWheelZoom: false, preferCanvas: true, minZoom: 5, maxZoom: 16 });
+    map = L.map('map', { zoomSnap: .125, scrollWheelZoom: true, preferCanvas: true, minZoom: 5, maxZoom: 16 });
     addRegionalBase();
     outlines = L.geoJSON({ type: 'FeatureCollection', features: records.map((r) => r.feature) }, {
       style: (feature) => zipStyle(byZip.get(String(feature.properties.zip))),
